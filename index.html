@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FireZone — Free Fire टूर्नामेंट</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181c26;
+      --accent: #ff5722;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #2a3040;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; }
+    header { max-width: 860px; margin: 0 auto 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    h1 { font-size: 1.35rem; }
+    h2 { font-size: 1.08rem; }
+    .badge { background: rgba(255, 87, 34, 0.16); color: #ff8a65; border: 1px solid rgba(255, 87, 34, 0.4); padding: 6px 10px; border-radius: 999px; font-size: 0.85rem; }
+    .container { max-width: 860px; margin: 0 auto; display: grid; gap: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; gap: 10px; }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    button { background: var(--accent); color: #fff; border: none; padding: 9px 13px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #262c3d; color: var(--text); }
+    button.small { padding: 6px 10px; font-size: 0.82rem; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; width: 100%; max-width: 430px; display: grid; gap: 12px; }
+    input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+    .list-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); font-size: 0.92rem; }
+    .room-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .room-pill { background: var(--bg); border: 1px dashed var(--border); border-radius: 10px; padding: 10px 12px; }
+    .room-pill strong { color: var(--ok); font-size: 1rem; letter-spacing: 0.5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .note { color: var(--muted); font-size: 0.82rem; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>FireZone — Free Fire कस्टम रूम्स</h1>
+      <p class="note">सिर्फ़ डेमो / फ़्री-एंट्री प्रोटोटाइप (असली UPI/पैसा वेरिफ़िकेशन शामिल नहीं)</p>
+    </div>
+    <div class="badge" id="demoPoints">डेमो पॉइंट्स: 100</div>
+  </header>
+
+  <main class="container">
+    <section class="grid" id="matchesGrid"></section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h2>रूम ID और पासवर्ड</h2>
+        <button class="secondary small" onclick="openRoomModal()">ID / पासवर्ड अपडेट करें</button>
+      </div>
+      <div class="room-box" id="roomDetails"></div>
+      <p class="note">नोट: मैच शुरू होने से 10 मिनट पहले एंट्री कर चुके खिलाड़ियों के लिए ID और पासवर्ड यहाँ दिखेंगे।</p>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h2>मेरी एंट्रीज़ (Demo)</h2>
+        <button class="secondary small" onclick="clearEntries()">साफ़ करें</button>
+      </div>
+      <div id="entriesList" class="grid" style="grid-template-columns: 1fr;"></div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h2>पॉइंट्स लीडरबोर्ड</h2>
+        <button class="secondary small" onclick="openScoreModal()">पॉइंट्स जोड़ें</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>खिलाड़ी (IGN)</th>
+              <th>UID</th>
+              <th>पॉइंट्स</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Join Modal -->
+  <div class="modal-backdrop" id="joinModal">
+    <div class="modal">
+      <h3 id="joinTitle">मैच जॉइन करें</h3>
+      <p class="note" id="joinInfo"></p>
+      <input id="ignInput" placeholder="इन-गेम नाम (IGN)" />
+      <input id="uidInput" placeholder="Free Fire UID" />
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="secondary" onclick="closeModal('joinModal')">रद्द करें</button>
+        <button onclick="confirmJoin()">कन्फ़र्म</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room ID/Pass Modal -->
+  <div class="modal-backdrop" id="roomModal">
+    <div class="modal">
+      <h3>रूम ID और पासवर्ड सेट करें</h3>
+      <select id="roomMatchSelect">
+        <option value="1v1 कस्टम रूम">1v1 कस्टम रूम</option>
+        <option value="2v2 डुओ रूम">2v2 डुओ रूम</option>
+        <option value="फ़ुल मैप बरमूडा">फ़ुल मैप बरमूडा</option>
+      </select>
+      <input id="roomIdInput" placeholder="Room ID (उदा. 84920144)" />
+      <input id="roomPassInput" placeholder="Password (उदा. FZ99)" />
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="secondary" onclick="closeModal('roomModal')">रद्द करें</button>
+        <button onclick="saveRoom()">सेव करें</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Points Modal -->
+  <div class="modal-backdrop" id="scoreModal">
+    <div class="modal">
+      <h3>लीडरबोर्ड पॉइंट्स अपडेट करें</h3>
+      <input id="scoreIgnInput" placeholder="खिलाड़ी का IGN" />
+      <input id="scoreUidInput" placeholder="UID" />
+      <input id="scorePtsInput" type="number" min="1" placeholder="जोड़ने वाले पॉइंट्स (उदा. 25)" />
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="secondary" onclick="closeModal('scoreModal')">रद्द करें</button>
+        <button onclick="saveScore()">अपडेट करें</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const matches = [
+      { id: "ff-1v1", title: "1v1 कस्टम रूम", mode: "Clash Squad", time: "आज, 7:00 PM", reward: "50 डेमो पॉइंट्स" },
+      { id: "ff-2v2", title: "2v2 डुओ रूम", mode: "Clash Squad", time: "आज, 8:30 PM", reward: "100 डेमो पॉइंट्स" },
+      { id: "ff-full", title: "फ़ुल मैप बरमूडा", mode: "Battle Royale", time: "कल, 6:00 PM", reward: "200 डेमो पॉइंट्स" }
+    ];
+
+    let selectedMatch = null;
+    let demoPoints = Number(localStorage.getItem("fz_points") ?? 100);
+    let entries = JSON.parse(localStorage.getItem("fz_entries") || "[]");
+    let rooms = JSON.parse(localStorage.getItem("fz_rooms") || JSON.stringify({
+      "1v1 कस्टम रूम": { id: "जल्द आएगा", pass: "—" },
+      "2v2 डुओ रूम": { id: "जल्द आएगा", pass: "—" },
+      "फ़ुल मैप बरमूडा": { id: "जल्द आएगा", pass: "—" }
+    }));
+    let leaderboard = JSON.parse(localStorage.getItem("fz_leaderboard") || JSON.stringify([
+      { ign: "Deepu_FF", uid: "19482716", points: 140 },
+      { ign: "StormRider", uid: "77382910", points: 110 },
+      { ign: "ClutchKing", uid: "55201938", points: 85 }
+    ]));
+
+    function persist() {
+      localStorage.setItem("fz_points", String(demoPoints));
+      localStorage.setItem("fz_entries", JSON.stringify(entries));
+      localStorage.setItem("fz_rooms", JSON.stringify(rooms));
+      localStorage.setItem("fz_leaderboard", JSON.stringify(leaderboard));
+    }
+
+    function render() {
+      document.getElementById("demoPoints").textContent = `डेमो पॉइंट्स: ${demoPoints}`;
+
+      document.getElementById("matchesGrid").innerHTML = matches.map(m => `
+        <div class="card">
+          <h3>${m.title}</h3>
+          <div class="meta">मोड: ${m.mode} • समय: ${m.time}</div>
+          <div class="meta">एंट्री: फ़्री (डेमो) • इनाम: ${m.reward}</div>
+          <button onclick="openJoinModal('${m.id}')">जॉइन करें</button>
+        </div>
+      `).join("");
+
+      const hasEntry = entries.length > 0;
+      document.getElementById("roomDetails").innerHTML = Object.entries(rooms).map(([title, info]) => `
+        <div class="room-pill">
+          <div class="meta">${title}</div>
+          <div>ID: <strong>${hasEntry ? info.id : "पहले मैच जॉइन करें"}</strong></div>
+          <div class="note">Pass: ${hasEntry ? info.pass : "🔒"}</div>
+        </div>
+      `).join("");
+
+      const list = document.getElementById("entriesList");
+      if (!entries.length) {
+        list.innerHTML = `<p class="note">अभी कोई एंट्री नहीं है।</p>`;
+      } else {
+        list.innerHTML = entries.map(e => `
+          <div class="list-item">
+            <div>
+              <strong>${e.matchTitle}</strong>
+              <div class="note">${e.ign} (UID: ${e.uid})</div>
+            </div>
+            <span class="badge">दर्ज</span>
+          </div>
+        `).join("");
+      }
+
+      const sorted = [...leaderboard].sort((a, b) => b.points - a.points);
+      document.getElementById("leaderboardBody").innerHTML = sorted.map((p, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${p.ign}</td>
+          <td>${p.uid}</td>
+          <td><strong>${p.points}</strong></td>
+        </tr>
+      `).join("");
+    }
+
+    function openJoinModal(id) {
+      selectedMatch = matches.find(m => m.id === id);
+      document.getElementById("joinTitle").textContent = selectedMatch.title;
+      document.getElementById("joinInfo").textContent = `${selectedMatch.time} • ${selectedMatch.reward}`;
+      document.getElementById("ignInput").value = "";
+      document.getElementById("uidInput").value = "";
+      document.getElementById("joinModal").style.display = "flex";
+    }
+
+    function openRoomModal() {
+      const matchName = document.getElementById("roomMatchSelect").value;
+      document.getElementById("roomIdInput").value = rooms[matchName]?.id || "";
+      document.getElementById("roomPassInput").value = rooms[matchName]?.pass || "";
+      document.getElementById("roomModal").style.display = "flex";
+    }
+
+    function openScoreModal() {
+      document.getElementById("scoreIgnInput").value = "";
+      document.getElementById("scoreUidInput").value = "";
+      document.getElementById("scorePtsInput").value = "";
+      document.getElementById("scoreModal").style.display = "flex";
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).style.display = "none";
+    }
+
+    function confirmJoin() {
+      const ign = document.getElementById("ignInput").value.trim();
+      const uid = document.getElementById("uidInput").value.trim();
+      if (!ign || !uid || !selectedMatch) return;
+
+      entries.unshift({ matchTitle: selectedMatch.title, ign, uid });
+      if (!leaderboard.some(p => p.uid === uid)) {
+        leaderboard.push({ ign, uid, points: 0 });
+      }
+      persist();
+      closeModal("joinModal");
+      render();
+    }
+
+    function saveRoom() {
+      const matchName = document.getElementById("roomMatchSelect").value;
+      const id = document.getElementById("roomIdInput").value.trim() || "जल्द आएगा";
+      const pass = document.getElementById("roomPassInput").value.trim() || "—";
+      rooms[matchName] = { id, pass };
+      persist();
+      closeModal("roomModal");
+      render();
+    }
+
+    function saveScore() {
+      const ign = document.getElementById("scoreIgnInput").value.trim();
+      const uid = document.getElementById("scoreUidInput").value.trim();
+      const pts = Number(document.getElementById("scorePtsInput").value);
+      if (!ign || !uid || !Number.isFinite(pts) || pts <= 0) return;
+
+      const existing = leaderboard.find(p => p.uid === uid);
+      if (existing) {
+        existing.ign = ign;
+        existing.points += pts;
+      } else {
+        leaderboard.push({ ign, uid, points: pts });
+      }
+      persist();
+      closeModal("scoreModal");
+      render();
+    }
+
+    function clearEntries() {
+      entries = [];
+      persist();
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>
